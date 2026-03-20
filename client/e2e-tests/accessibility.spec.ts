@@ -39,7 +39,10 @@ test.describe('Accessibility Tests', () => {
     await page.goto('/');
     await page.waitForSelector('[data-testid="games-grid"]', { timeout: 10000 });
     
-    // Focus on the menu button using Tab
+    // First tab lands on skip link, second tab lands on menu button
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
     await page.keyboard.press('Tab');
     
     // Verify the menu button is focused
@@ -53,8 +56,7 @@ test.describe('Accessibility Tests', () => {
     const menu = page.locator('#menu');
     await expect(menu).not.toHaveClass(/hidden/);
     
-    // Tab to first menu item
-    await page.keyboard.press('Tab');
+    // Focus should move to first menu item when menu opens
     const homeLink = page.locator('#menu a[href="/"]');
     await expect(homeLink).toBeFocused();
     
@@ -180,6 +182,33 @@ test.describe('Accessibility Tests', () => {
     // Check for main landmark
     const main = page.locator('main');
     await expect(main).toBeVisible();
+  });
+
+  test('headings should start with one h1 and maintain top-level page semantics', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="games-grid"]', { timeout: 10000 });
+
+    const mainHeading = page.getByRole('heading', { level: 1, name: 'Welcome to Tailspin Toys' });
+    await expect(mainHeading).toBeVisible();
+  });
+
+  test('about page should expose a top-level h1 heading', async ({ page }) => {
+    await page.goto('/about');
+    await page.waitForSelector('[data-testid="about-section"]', { timeout: 10000 });
+
+    await expect(page.getByRole('heading', { level: 1, name: 'About Tailspin Toys' })).toBeVisible();
+  });
+
+  test('skip link should move focus to main content', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="games-grid"]', { timeout: 10000 });
+
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
   });
 
   test('decorative SVGs should have aria-hidden attribute', async ({ page }) => {
