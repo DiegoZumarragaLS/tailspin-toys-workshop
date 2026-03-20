@@ -21,7 +21,7 @@
         "subfolders",
         "WCAG"
     ],
-    "github.copilot.nextEditSuggestions.enabled": true,
+    "github.copilot.nextEditSuggestions.enabled": false,
     "editor.tabSize": 4,
     "chat.agent.enabled": true,
     "chat.agent.maxRequests": 100,

@@ -103,6 +103,20 @@ class TestGamesRoutes(unittest.TestCase):
         """Helper method to parse response data"""
         return json.loads(response.data)
 
+    def _get_category_id(self, category_name: str) -> int:
+        """Return category ID for a given category name."""
+        with self.app.app_context():
+            category_id = db.session.query(Category.id).filter(Category.name == category_name).scalar()
+        assert category_id is not None
+        return category_id
+
+    def _get_publisher_id(self, publisher_name: str) -> int:
+        """Return publisher ID for a given publisher name."""
+        with self.app.app_context():
+            publisher_id = db.session.query(Publisher.id).filter(Publisher.name == publisher_name).scalar()
+        assert publisher_id is not None
+        return publisher_id
+
     def test_get_games_success(self) -> None:
         """Test successful retrieval of multiple games"""
         # Act
@@ -192,6 +206,70 @@ class TestGamesRoutes(unittest.TestCase):
         # Assert
         # Flask should return 404 for routes that don't match the <int:id> pattern
         self.assertEqual(response.status_code, 404)
+
+    def test_get_games_filter_by_category(self) -> None:
+        """Test filtering games by category ID."""
+        category_id = self._get_category_id("Strategy")
+        response = self.client.get(f'{self.GAMES_API_PATH}?categoryId={category_id}')
+        data = self._get_response_data(response)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["category"]["name"], "Strategy")
+
+    def test_get_games_filter_by_publisher(self) -> None:
+        """Test filtering games by publisher ID."""
+        publisher_id = self._get_publisher_id("Scrum Masters")
+        response = self.client.get(f'{self.GAMES_API_PATH}?publisherId={publisher_id}')
+        data = self._get_response_data(response)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["publisher"]["name"], "Scrum Masters")
+
+    def test_get_games_filter_combined(self) -> None:
+        """Test combined category and publisher filters."""
+        category_id = self._get_category_id("Strategy")
+        publisher_id = self._get_publisher_id("DevGames Inc")
+        response = self.client.get(
+            f'{self.GAMES_API_PATH}?categoryId={category_id}&publisherId={publisher_id}'
+        )
+        data = self._get_response_data(response)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["category"]["name"], "Strategy")
+        self.assertEqual(data[0]["publisher"]["name"], "DevGames Inc")
+
+    def test_get_games_clear_filters_returns_all(self) -> None:
+        """Test that no filters returns the full list after filtered request."""
+        category_id = self._get_category_id("Strategy")
+        filtered_response = self.client.get(f'{self.GAMES_API_PATH}?categoryId={category_id}')
+        filtered_data = self._get_response_data(filtered_response)
+
+        all_response = self.client.get(self.GAMES_API_PATH)
+        all_data = self._get_response_data(all_response)
+
+        self.assertEqual(filtered_response.status_code, 200)
+        self.assertEqual(all_response.status_code, 200)
+        self.assertLess(len(filtered_data), len(all_data))
+        self.assertEqual(len(all_data), len(self.TEST_DATA["games"]))
+
+    def test_get_games_filter_invalid_category_id(self) -> None:
+        """Test invalid categoryId filter value returns 400."""
+        response = self.client.get(f'{self.GAMES_API_PATH}?categoryId=invalid')
+        data = self._get_response_data(response)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(data["error"], "Invalid categoryId query parameter")
+
+    def test_get_games_filter_invalid_publisher_id(self) -> None:
+        """Test invalid publisherId filter value returns 400."""
+        response = self.client.get(f'{self.GAMES_API_PATH}?publisherId=invalid')
+        data = self._get_response_data(response)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(data["error"], "Invalid publisherId query parameter")
 
 if __name__ == '__main__':
     unittest.main()

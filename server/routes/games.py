@@ -1,4 +1,4 @@
-from flask import jsonify, Response, Blueprint
+from flask import jsonify, Response, Blueprint, request
 from models import db, Game, Publisher, Category
 from sqlalchemy.orm import Query
 
@@ -17,12 +17,28 @@ def get_games_base_query() -> Query:
     )
 
 @games_bp.route('/api/games', methods=['GET'])
-def get_games() -> Response:
-    # Use the base query for all games
-    games_query = get_games_base_query().all()
+def get_games() -> tuple[Response, int] | Response:
+    category_filter = request.args.get('categoryId')
+    publisher_filter = request.args.get('publisherId')
+
+    if category_filter and not category_filter.isdigit():
+        return jsonify({"error": "Invalid categoryId query parameter"}), 400
+
+    if publisher_filter and not publisher_filter.isdigit():
+        return jsonify({"error": "Invalid publisherId query parameter"}), 400
+
+    games_query = get_games_base_query()
+
+    if category_filter:
+        games_query = games_query.filter(Game.category_id == int(category_filter))
+
+    if publisher_filter:
+        games_query = games_query.filter(Game.publisher_id == int(publisher_filter))
+
+    games = games_query.all()
     
     # Convert the results using the model's to_dict method
-    games_list = [game.to_dict() for game in games_query]
+    games_list = [game.to_dict() for game in games]
     
     return jsonify(games_list)
 
